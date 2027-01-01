@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { GPS_RADIUS_M } from "@/lib/constants";
 import { distanceMeters } from "@/lib/geo";
-import { ensureRolloverLocal } from "@/lib/rollover";
+import { creditStreakForDay, ensureRolloverLocal } from "@/lib/rollover";
 import { buildLocalState } from "@/lib/state";
 import { makeId, readLocalDb, writeLocalDb } from "@/lib/store";
 import { getLogicalDate } from "@/lib/time";
@@ -99,10 +99,16 @@ export async function POST(req: NextRequest) {
     profile_id: profileId,
     tapped_at: now.toISOString(),
   });
+  // Count streak immediately when both members check in (no need to wait for End)
+  const streakUpdated = creditStreakForDay(duo, openSession.local_date, now);
   writeLocalDb(db);
 
   const msg = openSession.nearby_ok
-    ? "Session started. Nearby bonus verified."
-    : "Session started. Every rep counts.";
+    ? streakUpdated
+      ? "Session started. Streak +1 and nearby bonus verified."
+      : "Session started. Nearby bonus verified."
+    : streakUpdated
+      ? "Session started. Streak +1. Every rep counts."
+      : "Session started. Every rep counts.";
   return NextResponse.json(buildLocalState(db, profileId, msg));
 }

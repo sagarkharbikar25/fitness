@@ -43,6 +43,10 @@ export function JudgeInfoScreen({
             <span className="text-text font-medium text-right">5m join · 10m min · 90m max</span>
           </div>
           <div className="flex justify-between gap-4 py-2">
+            <span className="text-text2">Streak trigger</span>
+            <span className="text-text font-medium text-right">Counts on mutual session start</span>
+          </div>
+          <div className="flex justify-between gap-4 py-2">
             <span className="text-text2">Session reward</span>
             <span className="text-text font-medium text-right">+10 EXP · +10 coins each</span>
           </div>
