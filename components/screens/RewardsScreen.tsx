@@ -16,75 +16,91 @@ export function RewardsScreen({
   const duo = state.duo!;
   const capReached = state.coinsEarnedToday >= state.dailyCoinCap;
   const taskLimitReached = state.tasksRemainingToday <= 0;
+  const capProgress = Math.min(1, state.coinsEarnedToday / Math.max(1, state.dailyCoinCap));
 
   return (
     <div className="space-y-4">
-      <div className="space-y-1 pt-1">
-        <h1 className="text-[28px] font-bold leading-tight tracking-tight text-text">
-          Rewards
-        </h1>
-        <p className="text-sm font-medium text-text2">Small steps add up.</p>
+      <div className="flex items-end justify-between">
+        <div>
+          <h1 className="text-[26px] font-extrabold leading-tight tracking-tight text-text">
+            Rewards
+          </h1>
+          <p className="text-xs font-medium text-text2 mt-0.5">Small steps add up.</p>
+        </div>
+        <span className="rounded-full border border-border bg-white/[0.03] px-2.5 py-1 text-[11px] font-medium text-text2 tabular-nums">
+          {state.claimedTasks.length}/{TASK_MAX_PER_USER_PER_DAY} tasks
+        </span>
       </div>
 
-      {/* Shared wallet summary */}
-      <div className="duo-card p-5 flex items-center justify-between">
-        <div>
-          <p className="text-xs font-medium text-text2">Shared duo wallet</p>
-          <p className="text-[36px] font-extrabold leading-tight tracking-tight text-text tabular-nums">
-            {duo.coins.toLocaleString()}
-          </p>
-        </div>
-        <div className="text-right space-y-1">
-          <div className="inline-flex items-center gap-1 rounded-full bg-white/[0.04] px-2.5 py-1 text-xs font-medium text-accent tabular-nums">
-            <Coins className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
-            <span>{state.coinsEarnedToday}/{state.dailyCoinCap}</span>
+      {/* Shared wallet + daily cap bar */}
+      <div className="duo-card p-5 space-y-3.5">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-xs font-medium text-text2">Shared duo wallet</p>
+            <p className="text-[36px] font-extrabold leading-tight tracking-tight text-text tabular-nums">
+              {duo.coins.toLocaleString()}
+            </p>
           </div>
-          <p className="text-[11px] text-text2">Daily cap</p>
+          <div className="inline-flex size-10 items-center justify-center rounded-[12px] border border-border bg-white/[0.04]">
+            <Coins className="size-5 text-accent" strokeWidth={1.6} aria-hidden="true" />
+          </div>
+        </div>
+        <div className="space-y-1.5">
+          <div className="h-2 w-full overflow-hidden rounded-full bg-white/[0.08]">
+            <div
+              className="h-full rounded-full bg-accent transition-[transform] duration-200 ease-out origin-left"
+              style={{ transform: `scaleX(${Math.max(0.03, capProgress)})` }}
+            />
+          </div>
+          <div className="flex justify-between text-[11px] text-text2 tabular-nums">
+            <span>{state.coinsEarnedToday} earned today</span>
+            <span>{state.dailyCoinCap} daily cap</span>
+          </div>
         </div>
       </div>
 
       {/* Daily login card */}
       <div className="duo-card p-4 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-[12px] bg-white/[0.05]">
+          <div className="flex size-10 items-center justify-center rounded-[12px] border border-border bg-white/[0.04]">
             <Gift className="size-5 text-accent" strokeWidth={1.6} aria-hidden="true" />
           </div>
           <div>
             <p className="text-sm font-semibold text-text">Daily check-in</p>
-            <p className="text-xs text-text2 tabular-nums">+{LOGIN_COINS} coins today</p>
+            <p className="text-xs text-text2 tabular-nums">+{LOGIN_COINS} coins per member</p>
           </div>
         </div>
         <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-3 py-1 text-xs font-semibold text-accent">
-          <Check className="size-3.5" strokeWidth={2} aria-hidden="true" />
+          <Check className="size-3.5" strokeWidth={2.2} aria-hidden="true" />
           {state.loginClaimed ? "Claimed" : "Auto"}
         </span>
       </div>
 
-      {/* Extra tasks */}
+      {/* Extra tasks checklist */}
       <div className="duo-card p-4 space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-[16px] font-bold text-text">Extra tasks</h2>
-          <span className="text-xs text-text2 tabular-nums">
-            {state.claimedTasks.length}/{TASK_MAX_PER_USER_PER_DAY} used today
+          <h2 className="text-[15px] font-bold text-text">Extra tasks</h2>
+          <span className="text-[11px] text-text2 tabular-nums">
+            {state.tasksRemainingToday} left today
           </span>
         </div>
 
-        <div className="space-y-2">
+        <div className="divide-y divide-white/[0.06]">
           {EXTRA_TASKS.map((task) => {
             const claimed = state.claimedTasks.includes(task.id);
             const disabled = busy || claimed || taskLimitReached || capReached;
             return (
               <div
                 key={task.id}
-                className="flex items-center justify-between gap-3 rounded-[14px] border border-border bg-white/[0.02] px-3.5 py-3"
+                className="flex items-center justify-between gap-3 py-3 first:pt-1 last:pb-1"
               >
-                <div>
-                  <p className="text-sm font-medium text-text">{task.label}</p>
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-text truncate">{task.label}</p>
                   <p className="text-xs text-text2 tabular-nums">+{task.coins} coins</p>
                 </div>
                 {claimed ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-white/[0.06] px-3 py-1.5 text-xs font-medium text-accent">
-                    <Check className="size-3.5" strokeWidth={1.8} />
+                  <span className="inline-flex items-center gap-1 rounded-full bg-white/[0.06] px-3 py-1.5 text-xs font-medium text-accent shrink-0">
+                    <Check className="size-3.5" strokeWidth={2} />
                     Claimed
                   </span>
                 ) : (
@@ -92,7 +108,7 @@ export function RewardsScreen({
                     type="button"
                     disabled={disabled}
                     onClick={() => onClaimTask(task.id)}
-                    className="rounded-full bg-accent px-3.5 py-1.5 text-xs font-bold text-btn-text disabled:opacity-40 transition-opacity"
+                    className="rounded-full bg-accent px-3.5 py-1.5 text-xs font-bold text-btn-text disabled:opacity-40 transition-opacity shrink-0"
                   >
                     Claim
                   </button>
@@ -106,7 +122,7 @@ export function RewardsScreen({
           <p className="text-xs text-text2 text-center pt-1">
             {capReached
               ? "Daily limit reached. Come back tomorrow."
-              : "You completed 3 extra tasks today."}
+              : "All 3 extra tasks completed today."}
           </p>
         )}
       </div>
@@ -114,15 +130,15 @@ export function RewardsScreen({
       {/* Recent ledger */}
       {state.recentLedger.length > 0 && (
         <div className="duo-card p-4 space-y-2.5">
-          <h2 className="text-sm font-semibold text-text">Recent wallet activity</h2>
-          <div className="space-y-1.5">
+          <h2 className="text-sm font-bold text-text">Recent activity</h2>
+          <div className="divide-y divide-white/[0.06]">
             {state.recentLedger.slice(0, 6).map((entry) => {
               const memberName =
                 state.profiles.find((p) => p.id === entry.profile_id)?.display_name ?? "Duo";
               return (
                 <div
                   key={entry.id}
-                  className="flex items-center justify-between text-xs py-1 border-b border-white/[0.05] last:border-0"
+                  className="flex items-center justify-between text-xs py-2 first:pt-0.5 last:pb-0.5"
                 >
                   <span className="text-text2 capitalize">
                     {memberName} · {entry.reason}

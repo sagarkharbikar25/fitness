@@ -7,6 +7,7 @@ import { getSupabaseBrowser } from "@/lib/supabase/browser";
 import type { AppStateResponse } from "@/lib/types";
 import { BottomBar, type TabKey } from "./BottomBar";
 import { DuoBadge } from "./DuoBadge";
+import { Logo } from "./Logo";
 import { PhoneFrame } from "./PhoneFrame";
 import { ProfileSwitch } from "./ProfileSwitch";
 import { DuoSetupScreen } from "./screens/DuoSetupScreen";
@@ -227,15 +228,31 @@ export function DuoApp() {
         </div>
       ) : (
         <div className="space-y-4">
-          {/* Top chrome: Profile switch & linked-ring DuoBadge */}
-          <header className="flex items-center justify-between gap-2">
-            <ProfileSwitch
-              profiles={state.profiles}
-              currentProfileId={state.profile.id}
-              onSwitch={handleSwitchProfile}
-              disabled={busy}
-            />
-            <DuoBadge members={state.members.length ? state.members : [state.profile]} compact />
+          {/* Organized two-tier header: brand logo + profile switch on row 1, duo badge strip on row 2 */}
+          <header className="space-y-2.5 pb-1 border-b border-white/[0.06]">
+            <div className="flex items-center justify-between gap-3">
+              <Logo size={28} />
+              <ProfileSwitch
+                profiles={state.profiles}
+                currentProfileId={state.profile.id}
+                onSwitch={handleSwitchProfile}
+                disabled={busy}
+              />
+            </div>
+            {state.duo && (
+              <div className="flex items-center justify-between pb-1.5">
+                <DuoBadge members={state.members.length ? state.members : [state.profile]} compact />
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-text2">
+                  <span
+                    className={`size-1.5 rounded-full ${
+                      state.duoReady ? "bg-accent" : "bg-text2/50"
+                    }`}
+                    aria-hidden="true"
+                  />
+                  {state.duoReady ? "Duo active" : `Code: ${state.duo.invite_code}`}
+                </span>
+              </div>
+            )}
           </header>
 
           {/* Subtle notice toast */}

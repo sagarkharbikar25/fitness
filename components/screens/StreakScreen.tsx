@@ -48,69 +48,89 @@ export function StreakScreen({
 
   return (
     <div className="space-y-4">
-      <div className="space-y-1 pt-1">
-        <h1 className="text-[28px] font-bold leading-tight tracking-tight text-text">
-          Streak
-        </h1>
-        <p className="text-sm font-medium text-text2">
-          {freeze.active
-            ? "Your streak is safe for 24 hours. Restore it together."
-            : duo.streak === 0 && duo.best_streak > 0
-              ? "Fresh start. Every rep counts."
-              : "Keep going. Your next session keeps the streak alive."}
-        </p>
+      <div className="flex items-end justify-between">
+        <div>
+          <h1 className="text-[26px] font-extrabold leading-tight tracking-tight text-text">
+            Streak
+          </h1>
+          <p className="text-xs font-medium text-text2 mt-0.5">
+            {freeze.active
+              ? "Safe for 24 hours. Restore it together."
+              : duo.streak === 0 && duo.best_streak > 0
+                ? "Fresh start. Every rep counts."
+                : "Keep going. Your next session keeps it alive."}
+          </p>
+        </div>
+        <span className="rounded-full border border-border bg-white/[0.03] px-2.5 py-1 text-[11px] font-medium text-text2">
+          {freeze.canRestoreThisWeek ? "Restore ready" : "Used this week"}
+        </span>
       </div>
 
       {/* Main streak card */}
       <div className="duo-card p-6 text-center space-y-2">
-        <div className="mx-auto inline-flex size-11 items-center justify-center rounded-full bg-white/[0.04]">
+        <div className="mx-auto inline-flex size-12 items-center justify-center rounded-2xl border border-border bg-white/[0.04]">
           {freeze.active ? (
-            <Shield className="size-5 text-accent" strokeWidth={1.6} aria-hidden="true" />
+            <Shield className="size-6 text-accent" strokeWidth={1.6} aria-hidden="true" />
           ) : (
-            <Flame className="size-5 text-accent" strokeWidth={1.6} aria-hidden="true" />
+            <Flame className="size-6 text-accent" strokeWidth={1.6} aria-hidden="true" />
           )}
         </div>
-        <p className="text-[56px] font-extrabold leading-none tracking-tight text-text tabular-nums">
+        <p className="text-[56px] font-extrabold leading-none tracking-tight text-text tabular-nums pt-1">
           {duo.streak}
         </p>
-        <p className="text-sm text-text2 tabular-nums">
+        <p className="text-xs font-medium text-text2 tabular-nums">
           Best streak: {duo.best_streak} {duo.best_streak === 1 ? "day" : "days"}
         </p>
       </div>
 
-      {/* Freeze restore card */}
+      {/* Freeze restore card or calm explainer */}
       {freeze.active ? (
         <div className="duo-card p-5 space-y-4">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-medium text-text2">Freeze ends in</span>
+          <div className="flex items-center justify-between border-b border-white/[0.07] pb-3">
+            <span className="text-xs font-medium text-text2">Freeze ends in</span>
             <span className="font-mono text-lg font-bold text-accent tabular-nums">
               {countdown}
             </span>
           </div>
 
-          <div className="rounded-[14px] border border-border bg-white/[0.03] p-4 space-y-2">
+          {/* Cost split breakdown */}
+          <div className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-sm text-text2">Restore cost</span>
-              <span className="text-base font-bold text-text tabular-nums">
+              <span className="text-sm font-semibold text-text">Restore cost</span>
+              <span className="text-base font-extrabold text-text tabular-nums">
                 {freeze.restoreCost === 0
                   ? "Free"
                   : `${freeze.restoreCost.toLocaleString()} coins`}
               </span>
             </div>
             <p className="text-xs text-text2">{splitSummary}</p>
-            <div className="space-y-1 pt-1">
-              {state.members.map((m) => (
-                <div key={m.id} className="flex justify-between text-xs tabular-nums">
-                  <span className="text-text2">{m.display_name}</span>
-                  <span className="text-text font-medium">
-                    {(freeze.split[m.id] ?? 0).toLocaleString()} coins
-                  </span>
-                </div>
-              ))}
+
+            <div className="rounded-[12px] border border-border bg-black/30 divide-y divide-white/[0.06]">
+              {state.members.map((m) => {
+                const share = freeze.split[m.id] ?? 0;
+                const pct =
+                  freeze.restoreCost > 0
+                    ? Math.round((share / freeze.restoreCost) * 100)
+                    : 0;
+                return (
+                  <div
+                    key={m.id}
+                    className="flex items-center justify-between px-3.5 py-2.5 text-xs tabular-nums"
+                  >
+                    <span className="font-medium text-text">{m.display_name}</span>
+                    <div className="flex items-center gap-3">
+                      <span className="text-text2">{pct}%</span>
+                      <span className="font-semibold text-text w-16 text-right">
+                        {share.toLocaleString()} coins
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-2 pt-1">
             <button
               type="button"
               disabled={busy || !canRestore}
@@ -136,20 +156,24 @@ export function StreakScreen({
           )}
         </div>
       ) : (
-        <div className="duo-card p-5 space-y-2">
-          <p className="text-sm font-semibold text-text">How streak freeze works</p>
-          <p className="text-sm text-text2 text-pretty">
-            Miss one day and your streak holds for 24 hours with no guilt. Your duo can restore it together using the shared wallet.
-          </p>
+        <div className="duo-card p-5 space-y-2.5">
+          <p className="text-sm font-bold text-text">How streak freeze works</p>
+          <div className="space-y-2 text-xs text-text2">
+            <div className="flex items-start justify-between gap-3">
+              <span>Miss one day</span>
+              <span className="text-text font-medium text-right">24-hour freeze, no guilt</span>
+            </div>
+            <div className="flex items-start justify-between gap-3">
+              <span>Restore split</span>
+              <span className="text-text font-medium text-right">70/30 or 50/50</span>
+            </div>
+            <div className="flex items-start justify-between gap-3">
+              <span>Buddy option</span>
+              <span className="text-text font-medium text-right">Cover 100% anytime</span>
+            </div>
+          </div>
         </div>
       )}
-
-      {/* Weekly status */}
-      <p className="text-center text-xs text-text2">
-        {freeze.canRestoreThisWeek
-          ? "Weekly restore available"
-          : "Next restore available next week"}
-      </p>
     </div>
   );
 }

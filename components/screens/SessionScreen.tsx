@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircle2, Clock, Heart, MapPin } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Clock, Heart, MapPin } from "lucide-react";
 import { CHEER_PRESETS, MIN_SESSION_MIN } from "@/lib/constants";
 import type { AppStateResponse } from "@/lib/types";
 
@@ -52,9 +52,9 @@ export function SessionScreen({
   const statusLabel = !session
     ? "Ready to start"
     : session.status === "waiting"
-      ? "Waiting for partner"
+      ? "Waiting for buddy"
       : session.status === "active"
-        ? "Session active"
+        ? "Session live"
         : session.status === "completed"
           ? "Completed"
           : session.status === "too_short"
@@ -68,6 +68,9 @@ export function SessionScreen({
         ? "Remote duo (mutual tap active)"
         : "Not checked or location off";
 
+  const minGoalSeconds = MIN_SESSION_MIN * 60;
+  const timerProgress = Math.min(1, elapsed / minGoalSeconds);
+
   const showCheer =
     state.duoReady &&
     session &&
@@ -75,61 +78,89 @@ export function SessionScreen({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between pt-1">
-        <div>
-          <h1 className="text-[28px] font-bold leading-tight tracking-tight text-text">
-            Session
-          </h1>
-          <p className="text-sm font-medium text-text2">{statusLabel}</p>
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label="Back to home"
+            className="inline-flex size-8 items-center justify-center rounded-full border border-border bg-white/[0.03] text-text2 hover:text-text transition-colors"
+          >
+            <ArrowLeft className="size-4" strokeWidth={1.7} />
+          </button>
+          <div>
+            <h1 className="text-[22px] font-extrabold leading-tight tracking-tight text-text">
+              Session
+            </h1>
+            <p className="text-xs font-medium text-text2">{statusLabel}</p>
+          </div>
         </div>
-        <button
-          type="button"
-          onClick={onBack}
-          className="rounded-full border border-border px-3 py-1.5 text-xs font-medium text-text2 hover:text-text transition-colors"
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+            isActive
+              ? "bg-accent/15 text-accent"
+              : "border border-border bg-white/[0.03] text-text2"
+          }`}
         >
-          Back
-        </button>
+          <span
+            className={`size-1.5 rounded-full ${isActive ? "bg-accent" : "bg-text2/60"}`}
+            aria-hidden="true"
+          />
+          {isActive ? "Live" : statusLabel}
+        </span>
       </div>
 
-      {/* Timer card */}
-      <div className="duo-card p-6 text-center space-y-3">
-        <div className="inline-flex items-center gap-1.5 text-xs font-medium text-text2">
-          <Clock className="size-3.5 text-accent" strokeWidth={1.6} aria-hidden="true" />
-          <span>{isActive ? `Minimum ${MIN_SESSION_MIN} min for rewards` : statusLabel}</span>
-        </div>
-        <p className="text-[56px] font-extrabold leading-none tracking-tight text-text tabular-nums">
+      {/* Timer hero card with threshold progress bar */}
+      <div className="duo-card p-6 text-center space-y-4">
+        <p className="text-[58px] font-extrabold leading-none tracking-tight text-text tabular-nums">
           {formatTimer(elapsed)}
         </p>
-        <div className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.04] px-3 py-1 text-xs text-text2">
+
+        <div className="space-y-1.5">
+          <div className="h-2 w-full overflow-hidden rounded-full bg-white/[0.08]">
+            <div
+              className="h-full rounded-full bg-accent transition-[transform] duration-200 ease-out origin-left"
+              style={{ transform: `scaleX(${Math.max(0.02, timerProgress)})` }}
+            />
+          </div>
+          <div className="flex items-center justify-between text-[11px] text-text2 tabular-nums">
+            <span className="inline-flex items-center gap-1">
+              <Clock className="size-3" strokeWidth={1.6} aria-hidden="true" />
+              {MIN_SESSION_MIN}:00 reward mark
+            </span>
+            <span>{Math.round(timerProgress * 100)}%</span>
+          </div>
+        </div>
+
+        <div className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.04] px-3 py-1.5 text-xs text-text2">
           <MapPin className="size-3.5 text-accent" strokeWidth={1.6} aria-hidden="true" />
           <span>{nearbyLabel}</span>
         </div>
       </div>
 
-      {/* Member check-in list */}
-      <div className="duo-card p-4 space-y-3">
-        <p className="text-sm font-semibold text-text">Check-ins</p>
-        <div className="space-y-2">
-          {state.members.map((m) => {
-            const checked = session?.checkins.includes(m.id) ?? false;
-            return (
-              <div
-                key={m.id}
-                className="flex items-center justify-between rounded-[12px] bg-white/[0.03] px-3.5 py-2.5"
-              >
-                <span className="text-sm font-medium text-text">{m.display_name}</span>
-                <span
-                  className={`inline-flex items-center gap-1.5 text-xs font-medium ${
-                    checked ? "text-accent" : "text-text2"
-                  }`}
-                >
-                  <CheckCircle2 className="size-4" strokeWidth={1.6} aria-hidden="true" />
+      {/* Side-by-side check-in status cards */}
+      <div className="grid grid-cols-2 gap-3">
+        {state.members.map((m) => {
+          const checked = session?.checkins.includes(m.id) ?? false;
+          return (
+            <div
+              key={m.id}
+              className="duo-card p-3.5 flex items-center justify-between gap-2"
+            >
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-text truncate">{m.display_name}</p>
+                <p className={`text-[11px] mt-0.5 ${checked ? "text-accent" : "text-text2"}`}>
                   {checked ? "Checked in" : "Waiting"}
-                </span>
+                </p>
               </div>
-            );
-          })}
-        </div>
+              <CheckCircle2
+                className={`size-5 shrink-0 ${checked ? "text-accent" : "text-text2/40"}`}
+                strokeWidth={1.7}
+                aria-hidden="true"
+              />
+            </div>
+          );
+        })}
       </div>
 
       {/* Action button */}
@@ -138,7 +169,7 @@ export function SessionScreen({
           type="button"
           disabled={busy}
           onClick={onEndSession}
-          className="duo-btn-secondary py-4 text-[15px]"
+          className="duo-btn-secondary py-3.5 text-[15px]"
         >
           End session
         </button>
@@ -171,27 +202,25 @@ export function SessionScreen({
         </button>
       )}
 
-      {/* Calm feedback on completed / too_short / expired */}
       {session?.status === "expired" && (
-        <p className="text-center text-sm text-text2">
+        <p className="text-center text-xs text-text2">
           No worries. Start again whenever you are ready.
         </p>
       )}
       {session?.status === "too_short" && (
-        <p className="text-center text-sm text-text2">
+        <p className="text-center text-xs text-text2">
           Short session, no rewards this time. Try again anytime.
         </p>
       )}
 
-      {/* Preset cheer after session ends (section 7.11) */}
       {showCheer && (
         <div className="duo-card p-4 space-y-3">
           <div className="flex items-center gap-2">
             <Heart className="size-4 text-accent" strokeWidth={1.6} aria-hidden="true" />
-            <h2 className="text-[15px] font-bold text-text">Send a cheer</h2>
+            <h2 className="text-sm font-bold text-text">Send a cheer</h2>
           </div>
           {state.cheerSentToday ? (
-            <p className="text-sm text-text2">Cheer sent for today.</p>
+            <p className="text-xs text-text2">Cheer sent for today.</p>
           ) : (
             <div className="grid grid-cols-2 gap-2">
               {CHEER_PRESETS.map((msg) => (

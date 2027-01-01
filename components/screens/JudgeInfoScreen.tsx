@@ -16,44 +16,77 @@ export function JudgeInfoScreen({
 }) {
   return (
     <div className="space-y-4">
-      <div className="space-y-1 pt-1">
-        <h1 className="text-[28px] font-bold leading-tight tracking-tight text-text">
-          Judge info
-        </h1>
-        <p className="text-sm font-medium text-text2">
-          Storage mode: {state.mode === "supabase" ? "Supabase live" : "Local demo (ready for Supabase)"}
-        </p>
+      <div className="flex items-end justify-between">
+        <div>
+          <h1 className="text-[26px] font-extrabold leading-tight tracking-tight text-text">
+            Judge info
+          </h1>
+          <p className="text-xs font-medium text-text2 mt-0.5">
+            Rules, scoring, and demo controls.
+          </p>
+        </div>
+        <span className="rounded-full border border-border bg-white/[0.03] px-2.5 py-1 text-[11px] font-medium text-text2">
+          {state.mode === "supabase" ? "Supabase" : "Local demo"}
+        </span>
       </div>
 
-      <div className="duo-card p-5 space-y-3">
-        <h2 className="text-[16px] font-bold text-text">Core rules</h2>
-        <ul className="space-y-2 text-sm text-text2 list-disc pl-4 text-pretty">
-          <li>Logical day resets at 03:00 in the duo timezone.</li>
-          <li>Mutual tap starts a session (5 min join window, 10 min minimum, 90 min auto-end).</li>
-          <li>Remote duos always work; optional GPS check adds +5 EXP each and deletes coordinates immediately.</li>
-          <li>First rewarded session per day gives +10 EXP and +10 coins per member.</li>
-          <li>Daily cap is 110 coins per duo (login 30 each, session 10 each, up to 3 extra tasks each).</li>
-        </ul>
+      {/* Compact key-value rules table */}
+      <div className="duo-card p-4 space-y-2.5">
+        <h2 className="text-sm font-bold text-text">Core rules</h2>
+        <div className="divide-y divide-white/[0.06] text-xs">
+          <div className="flex justify-between gap-4 py-2 first:pt-0.5">
+            <span className="text-text2">Day cutoff</span>
+            <span className="text-text font-medium text-right">03:00 local time</span>
+          </div>
+          <div className="flex justify-between gap-4 py-2">
+            <span className="text-text2">Session window</span>
+            <span className="text-text font-medium text-right">5m join · 10m min · 90m max</span>
+          </div>
+          <div className="flex justify-between gap-4 py-2">
+            <span className="text-text2">Session reward</span>
+            <span className="text-text font-medium text-right">+10 EXP · +10 coins each</span>
+          </div>
+          <div className="flex justify-between gap-4 py-2">
+            <span className="text-text2">Nearby GPS bonus</span>
+            <span className="text-text font-medium text-right">+5 EXP each (coords deleted)</span>
+          </div>
+          <div className="flex justify-between gap-4 py-2 last:pb-0.5">
+            <span className="text-text2">Daily coin cap</span>
+            <span className="text-text font-medium text-right">110 coins / duo / day</span>
+          </div>
+        </div>
       </div>
 
-      <div className="duo-card p-5 space-y-3">
-        <h2 className="text-[16px] font-bold text-text">Key design decisions</h2>
-        <ul className="space-y-2 text-sm text-text2 list-disc pl-4 text-pretty">
-          <li><strong className="text-text font-medium">Shared wallet:</strong> restores are a team action, not one person carrying the cost.</li>
-          <li><strong className="text-text font-medium">Cost split:</strong> 70/30 when one member misses, 50/50 when both miss, or Buddy Cover it (100%).</li>
-          <li><strong className="text-text font-medium">Lazy rollover:</strong> freeze and expiry run on API calls with zero cron jobs.</li>
-          <li><strong className="text-text font-medium">EXP never drops:</strong> progress stays encouraging with no guilt messaging.</li>
-        </ul>
+      <div className="duo-card p-4 space-y-2.5">
+        <h2 className="text-sm font-bold text-text">Key design decisions</h2>
+        <div className="divide-y divide-white/[0.06] text-xs">
+          <div className="py-2 first:pt-0.5 space-y-0.5">
+            <p className="text-text font-medium">Shared wallet</p>
+            <p className="text-text2">Restores are a team action instead of one person carrying the cost.</p>
+          </div>
+          <div className="py-2 space-y-0.5">
+            <p className="text-text font-medium">70/30 split & Cover it</p>
+            <p className="text-text2">One missed: 70/30 (or Buddy covers 100%). Both missed: 50/50.</p>
+          </div>
+          <div className="py-2 space-y-0.5">
+            <p className="text-text font-medium">Lazy rollover</p>
+            <p className="text-text2">Freeze and expiry evaluate on API calls with zero cron jobs.</p>
+          </div>
+          <div className="py-2 last:pb-0.5 space-y-0.5">
+            <p className="text-text font-medium">EXP never drops</p>
+            <p className="text-text2">Progress stays calm and supportive with no guilt messaging.</p>
+          </div>
+        </div>
       </div>
 
-      <div className="duo-card p-5 space-y-2">
-        <h2 className="text-[16px] font-bold text-text">Demo limitations</h2>
+      <div className="duo-card p-4 space-y-1.5">
+        <h2 className="text-sm font-bold text-text">Demo limitations</h2>
         <p className="text-xs text-text2 text-pretty">
-          No login: profileId is trusted by the API so judges can switch between User 1 and User 2 instantly. GPS proves nearness only, not exercise form. Reset clears all shared demo data.
+          Login-less demo: API trusts profileId for instant User 1 / User 2 switching. GPS proves nearness only, not form. Reset clears shared data.
         </p>
       </div>
 
-      <div className="space-y-2.5 pt-1">
+      <div className="grid grid-cols-1 gap-2.5 pt-1">
         {!state.duo && (
           <button
             type="button"
