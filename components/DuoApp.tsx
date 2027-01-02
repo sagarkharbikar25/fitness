@@ -95,6 +95,11 @@ export function DuoApp() {
       )
       .on(
         "postgres_changes",
+        { event: "*", schema: "public", table: "session_checkins" },
+        () => fetchState(profileId)
+      )
+      .on(
+        "postgres_changes",
         { event: "*", schema: "public", table: "coin_ledger", filter: `duo_id=eq.${duoId}` },
         () => fetchState(profileId)
       )
@@ -360,6 +365,7 @@ export function DuoApp() {
               onStartOrJoin={() => setShowGpsExplainer(true)}
               onOpenSession={() => setShowSession(true)}
               onOpenStreak={() => setTab("streak")}
+              onCancelSession={() => postAction("/api/session/end", { profileId })}
             />
           )}
         </div>

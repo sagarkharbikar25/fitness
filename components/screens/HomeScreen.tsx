@@ -1,7 +1,18 @@
 "use client";
 
-import { Check, Coins, Flame, Shield, Trophy } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Check, Clock, Coins, Flame, Shield, Trophy, Users } from "lucide-react";
+import { SESSION_WINDOW_MIN } from "@/lib/constants";
 import type { AppStateResponse } from "@/lib/types";
+
+function formatRemaining(startedAt: string | undefined): string {
+  if (!startedAt) return "05:00";
+  const expiresMs = new Date(startedAt).getTime() + SESSION_WINDOW_MIN * 60 * 1000;
+  const diff = Math.max(0, Math.floor((expiresMs - Date.now()) / 1000));
+  const m = Math.floor(diff / 60);
+  const s = diff % 60;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
 
 export function HomeScreen({
   state,
@@ -9,12 +20,14 @@ export function HomeScreen({
   onStartOrJoin,
   onOpenSession,
   onOpenStreak,
+  onCancelSession,
 }: {
   state: AppStateResponse;
   busy: boolean;
   onStartOrJoin: () => void;
   onOpenSession: () => void;
   onOpenStreak: () => void;
+  onCancelSession: () => void;
 }) {
   const duo = state.duo!;
   const level = state.level!;
@@ -27,12 +40,27 @@ export function HomeScreen({
     session?.status === "waiting" && session.checkins.includes(state.profile.id);
   const isActive = session?.status === "active";
 
+  const [remaining, setRemaining] = useState(() => formatRemaining(session?.started_at));
+
+  useEffect(() => {
+    if (session?.status !== "waiting") return;
+    setRemaining(formatRemaining(session.started_at));
+    const id = setInterval(() => setRemaining(formatRemaining(session.started_at)), 1000);
+    return () => clearInterval(id);
+  }, [session?.status, session?.started_at]);
+
+  const buddy = state.members.find((m) => m.id !== state.profile.id);
+  const starter =
+    session?.status === "waiting"
+      ? state.members.find((m) => session.checkins.includes(m.id))
+      : undefined;
+
   const buttonLabel = isActive
     ? "Open active session"
     : isWaitingForMe
       ? "Join session"
       : isWaitingForBuddy
-        ? "Waiting for buddy"
+        ? "Open waiting session"
         : "Start session";
 
   const handlePrimary = () => {
@@ -59,6 +87,63 @@ export function HomeScreen({
           {state.localDate}
         </span>
       </div>
+
+      {/* Incoming session request card — accept directly on Home */}
+      {isWaitingForMe && (
+        <div className="duo-card p-4 space-y-3 border-accent/40">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-accent/15">
+                <Users className="size-4 text-accent" strokeWidth={1.8} aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-text truncate">
+                  {starter?.display_name ?? "Your buddy"} started a session
+                </p>
+                <p className="inline-flex items-center gap-1 text-[11px] text-text2 tabular-nums">
+                  <Clock className="size-3 text-accent" strokeWidth={1.6} aria-hidden="true" />
+                  <span>{remaining} left to join · +1 streak now</span>
+                </p>
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onStartOrJoin}
+            className="duo-btn-primary py-3 text-sm"
+          >
+            Accept & join session
+          </button>
+        </div>
+      )}
+
+      {/* Outgoing waiting session card */}
+      {isWaitingForBuddy && (
+        <div className="duo-card p-4 flex items-center justify-between gap-3 border-accent/25">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-white/[0.05]">
+              <Clock className="size-4 text-accent" strokeWidth={1.7} aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-text truncate">
+                Waiting for {buddy?.display_name ?? "buddy"}
+              </p>
+              <p className="text-[11px] text-text2 tabular-nums">
+                Request active · {remaining} left
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onCancelSession}
+            className="shrink-0 rounded-full border border-border bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-text2 hover:text-text transition-colors"
+          >
+            Cancel
+          </button>
+        </div>
+      )}
 
       {/* Hero Team level card */}
       <div className="duo-card p-5 space-y-4">
@@ -155,13 +240,17 @@ export function HomeScreen({
         </div>
         <div className="px-2">
           <p className="text-[11px] text-text2">Session</p>
-          <p className="mt-1 text-xs font-semibold text-text">
+          <p className={`mt-1 text-xs font-semibold ${isWaitingForMe || isWaitingForBuddy || isActive ? "text-accent" : "text-text"}`}>
             {isActive
               ? "Live"
-              : state.lastSession?.status === "completed" &&
-                  state.lastSession.local_date === state.localDate
-                ? "Done"
-                : "Ready"}
+              : isWaitingForMe
+                ? "Invited"
+                : isWaitingForBuddy
+                  ? "Pending"
+                  : state.lastSession?.status === "completed" &&
+                      state.lastSession.local_date === state.localDate
+                    ? "Done"
+                    : "Ready"}
           </p>
         </div>
       </div>
@@ -185,20 +274,22 @@ export function HomeScreen({
         </button>
       )}
 
-      {/* Main CTA */}
-      <div className="pt-1 space-y-2">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={handlePrimary}
-          className="duo-btn-primary py-4 text-[16px]"
-        >
-          {buttonLabel}
-        </button>
-        <p className="text-center text-[11px] text-text2">
-          Nearby check is optional · Remote duos always work
-        </p>
-      </div>
+      {/* Main CTA (kept secondary when an incoming invite card is showing Accept & Join) */}
+      {!isWaitingForMe && (
+        <div className="pt-1 space-y-2">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={handlePrimary}
+            className={isWaitingForBuddy ? "duo-btn-secondary py-3.5 text-[15px]" : "duo-btn-primary py-4 text-[16px]"}
+          >
+            {buttonLabel}
+          </button>
+          <p className="text-center text-[11px] text-text2">
+            Nearby check is optional · Remote duos always work
+          </p>
+        </div>
+      )}
     </div>
   );
 }
