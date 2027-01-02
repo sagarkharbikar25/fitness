@@ -3,6 +3,8 @@ import { CHEER_PRESETS } from "@/lib/constants";
 import { ensureRolloverLocal } from "@/lib/rollover";
 import { buildLocalState } from "@/lib/state";
 import { makeId, readLocalDb, writeLocalDb } from "@/lib/store";
+import { sendCheerSb } from "@/lib/supabase/ops";
+import { isSupabaseConfigured } from "@/lib/supabase/server";
 import { getLogicalDate } from "@/lib/time";
 
 export async function POST(req: NextRequest) {
@@ -12,6 +14,12 @@ export async function POST(req: NextRequest) {
 
   if (!CHEER_PRESETS.includes(message as (typeof CHEER_PRESETS)[number])) {
     return NextResponse.json({ error: "Choose one of the preset cheers." }, { status: 400 });
+  }
+
+  if (isSupabaseConfigured()) {
+    const res = await sendCheerSb(profileId, message);
+    if ("error" in res) return NextResponse.json({ error: res.error }, { status: res.status });
+    return NextResponse.json(res);
   }
 
   const db = readLocalDb();

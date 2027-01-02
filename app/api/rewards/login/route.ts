@@ -3,11 +3,17 @@ import { LOGIN_COINS } from "@/lib/constants";
 import { ensureRolloverLocal } from "@/lib/rollover";
 import { buildLocalState } from "@/lib/state";
 import { awardCoinsLocal, readLocalDb, writeLocalDb } from "@/lib/store";
+import { claimLoginSb } from "@/lib/supabase/ops";
+import { isSupabaseConfigured } from "@/lib/supabase/server";
 import { getLogicalDate } from "@/lib/time";
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const profileId = typeof body.profileId === "string" ? body.profileId : "";
+
+  if (isSupabaseConfigured()) {
+    return NextResponse.json(await claimLoginSb(profileId));
+  }
 
   const db = readLocalDb();
   const membership = db.duo_members.find((m) => m.profile_id === profileId);

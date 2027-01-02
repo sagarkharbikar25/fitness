@@ -1,11 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { buildLocalState } from "@/lib/state";
 import { readLocalDb, writeLocalDb } from "@/lib/store";
+import { joinDuoSb } from "@/lib/supabase/ops";
+import { isSupabaseConfigured } from "@/lib/supabase/server";
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const profileId = typeof body.profileId === "string" ? body.profileId : "";
   const code = typeof body.code === "string" ? body.code.trim().toUpperCase() : "";
+
+  if (isSupabaseConfigured()) {
+    const res = await joinDuoSb(profileId, code);
+    if ("error" in res) return NextResponse.json({ error: res.error }, { status: res.status });
+    return NextResponse.json(res);
+  }
 
   const db = readLocalDb();
   if (!db.profiles.some((p) => p.id === profileId)) {

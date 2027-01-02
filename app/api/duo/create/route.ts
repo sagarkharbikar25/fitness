@@ -1,12 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { buildLocalState } from "@/lib/state";
 import { generateInviteCode, makeId, readLocalDb, writeLocalDb } from "@/lib/store";
+import { createDuoSb } from "@/lib/supabase/ops";
+import { isSupabaseConfigured } from "@/lib/supabase/server";
 import { safeZone } from "@/lib/time";
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const profileId = typeof body.profileId === "string" ? body.profileId : "";
   const timezone = safeZone(typeof body.timezone === "string" ? body.timezone : "UTC");
+
+  if (isSupabaseConfigured()) {
+    const res = await createDuoSb(profileId, timezone);
+    if ("error" in res) return NextResponse.json({ error: res.error }, { status: res.status });
+    return NextResponse.json(res);
+  }
 
   const db = readLocalDb();
   if (!db.profiles.some((p) => p.id === profileId)) {

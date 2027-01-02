@@ -3,12 +3,20 @@ import { ensureRolloverLocal } from "@/lib/rollover";
 import { computeRestoreSplit } from "@/lib/split";
 import { buildLocalState } from "@/lib/state";
 import { makeId, readLocalDb, writeLocalDb } from "@/lib/store";
+import { restoreStreakSb } from "@/lib/supabase/ops";
+import { isSupabaseConfigured } from "@/lib/supabase/server";
 import { getLocalWeek, getLogicalDate, getPreviousDate } from "@/lib/time";
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const profileId = typeof body.profileId === "string" ? body.profileId : "";
   const cover = Boolean(body.cover);
+
+  if (isSupabaseConfigured()) {
+    const res = await restoreStreakSb(profileId, cover);
+    if ("error" in res) return NextResponse.json({ error: res.error }, { status: res.status });
+    return NextResponse.json(res);
+  }
 
   const db = readLocalDb();
   const membership = db.duo_members.find((m) => m.profile_id === profileId);

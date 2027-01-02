@@ -2,10 +2,18 @@ import { NextRequest, NextResponse } from "next/server";
 import { ensureRolloverLocal, finalizeSessionLocal } from "@/lib/rollover";
 import { buildLocalState } from "@/lib/state";
 import { readLocalDb, writeLocalDb } from "@/lib/store";
+import { endSessionSb } from "@/lib/supabase/ops";
+import { isSupabaseConfigured } from "@/lib/supabase/server";
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const profileId = typeof body.profileId === "string" ? body.profileId : "";
+
+  if (isSupabaseConfigured()) {
+    const res = await endSessionSb(profileId);
+    if ("error" in res) return NextResponse.json({ error: res.error }, { status: res.status });
+    return NextResponse.json(res);
+  }
 
   const db = readLocalDb();
   const membership = db.duo_members.find((m) => m.profile_id === profileId);

@@ -3,6 +3,8 @@ import { EXTRA_TASKS, TASK_COINS, TASK_MAX_PER_USER_PER_DAY } from "@/lib/consta
 import { ensureRolloverLocal } from "@/lib/rollover";
 import { buildLocalState } from "@/lib/state";
 import { awardCoinsLocal, readLocalDb, writeLocalDb } from "@/lib/store";
+import { claimTaskSb } from "@/lib/supabase/ops";
+import { isSupabaseConfigured } from "@/lib/supabase/server";
 import { getLogicalDate } from "@/lib/time";
 
 export async function POST(req: NextRequest) {
@@ -12,6 +14,12 @@ export async function POST(req: NextRequest) {
 
   if (!EXTRA_TASKS.some((t) => t.id === taskId)) {
     return NextResponse.json({ error: "Unknown task." }, { status: 400 });
+  }
+
+  if (isSupabaseConfigured()) {
+    const res = await claimTaskSb(profileId, taskId);
+    if ("error" in res) return NextResponse.json({ error: res.error }, { status: res.status });
+    return NextResponse.json(res);
   }
 
   const db = readLocalDb();

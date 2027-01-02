@@ -4,6 +4,8 @@ import { distanceMeters } from "@/lib/geo";
 import { creditStreakForDay, ensureRolloverLocal } from "@/lib/rollover";
 import { buildLocalState } from "@/lib/state";
 import { makeId, readLocalDb, writeLocalDb } from "@/lib/store";
+import { tapSessionSb } from "@/lib/supabase/ops";
+import { isSupabaseConfigured } from "@/lib/supabase/server";
 import { getLogicalDate } from "@/lib/time";
 
 export async function POST(req: NextRequest) {
@@ -11,6 +13,12 @@ export async function POST(req: NextRequest) {
   const profileId = typeof body.profileId === "string" ? body.profileId : "";
   const lat = typeof body.lat === "number" && Number.isFinite(body.lat) ? body.lat : null;
   const lng = typeof body.lng === "number" && Number.isFinite(body.lng) ? body.lng : null;
+
+  if (isSupabaseConfigured()) {
+    const res = await tapSessionSb(profileId, lat, lng);
+    if ("error" in res) return NextResponse.json({ error: res.error }, { status: res.status });
+    return NextResponse.json(res);
+  }
 
   const db = readLocalDb();
   const membership = db.duo_members.find((m) => m.profile_id === profileId);
