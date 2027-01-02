@@ -492,8 +492,9 @@ export async function tapSessionSb(
     .select("*")
     .eq("duo_id", duo.id)
     .in("status", ["waiting", "active"])
+    .order("started_at", { ascending: true })
     .limit(1);
-  const openSession = (openRows?.[0] as SessionRecord) ?? null;
+  let openSession = (openRows?.[0] as SessionRecord) ?? null;
 
   if (!openSession) {
     const localDate = getLogicalDate(now, duo.timezone);
@@ -509,13 +510,45 @@ export async function tapSessionSb(
       })
       .select("*")
       .single();
-    if (error || !created) return { error: "Could not start session.", status: 500 };
 
-    await sb.from("session_checkins").insert({ session_id: created.id, profile_id: profileId });
-    if (lat !== null && lng !== null) {
-      await sb.from("session_locations").insert({ session_id: created.id, profile_id: profileId, lat, lng });
+    if (!error && created) {
+      await sb.from("session_checkins").insert({ session_id: created.id, profile_id: profileId });
+      if (lat !== null && lng !== null) {
+        await sb.from("session_locations").insert({ session_id: created.id, profile_id: profileId, lat, lng });
+      }
+      return buildSupabaseState(profileId, "Waiting for your buddy to join within 5 minutes.");
     }
-    return buildSupabaseState(profileId, "Waiting for your buddy to join within 5 minutes.");
+
+    // Race condition guard (FIFO): unique index one_open_session (code 23505) means the
+    // other member won first. Re-fetch the winning open session and join it seamlessly.
+    if (error?.code === "23505") {
+      const { data: winnerRows } = await sb
+        .from("sessions")
+        .select("*")
+        .eq("duo_id", duo.id)
+        .in("status", ["waiting", "active"])
+        .order("started_at", { ascending: true })
+        .limit(1);
+      openSession = (winnerRows?.[0] as SessionRecord) ?? null;
+      if (!openSession) {
+        return { error: "Could not start session. Try again.", status: 409 };
+      }
+    } else {
+      return { error: "Could not start session.", status: 500 };
+    }
+  }
+
+  // Double-check the winning waiting request has not expired (> 5 min)
+  if (
+    openSession.status === "waiting" &&
+    now.getTime() - new Date(openSession.started_at).getTime() >= SESSION_WINDOW_MIN * 60 * 1000
+  ) {
+    await sb.from("session_locations").delete().eq("session_id", openSession.id);
+    await sb
+      .from("sessions")
+      .update({ status: "expired", ended_at: now.toISOString() })
+      .eq("id", openSession.id);
+    return buildSupabaseState(profileId, "Previous request expired. Tap Start session again.");
   }
 
   if (openSession.status === "active") {
@@ -544,10 +577,15 @@ export async function tapSessionSb(
   }
   await sb.from("session_locations").delete().eq("session_id", openSession.id);
 
-  await sb
+  const { data: activatedRows } = await sb
     .from("sessions")
     .update({ status: "active", started_at: now.toISOString(), nearby_ok: nearbyOk })
-    .eq("id", openSession.id);
+    .eq("id", openSession.id)
+    .eq("status", "waiting")
+    .select("id");
+  if (!activatedRows || activatedRows.length === 0) {
+    return buildSupabaseState(profileId, "Session already updated.");
+  }
   await sb.from("session_checkins").insert({ session_id: openSession.id, profile_id: profileId });
 
   // Count streak immediately on mutual session start
