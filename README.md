@@ -8,10 +8,24 @@
 </p>
 
 <p align="center">
-  <img src="./public/demo-preview.svg" alt="RepDuo app preview" width="100%" />
+  <a href="https://fitness-navy-gamma-34.vercel.app"><strong>Live App (Vercel)</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://drive.google.com/drive/folders/1FNfQCdMB6Rmd_egduQ_mvoHZ5amf2Q4b?usp=sharing"><strong>Submission Folder (Google Drive)</strong></a>
 </p>
 
-> **Demo video (≤ 3 min):** Add your recorded demo link here (or drop `docs/demo-video.mp4` in your Google Drive submission folder alongside this repo).
+## Live Screenshots
+
+| Home | Incoming Invite on Home | Nearby GPS Check |
+| :---: | :---: | :---: |
+| <img src="./public/screenshots/01-home.jpg" alt="RepDuo Home screen" width="240" /> | <img src="./public/screenshots/02-home-invite.jpg" alt="Incoming session invite card on Home" width="240" /> | <img src="./public/screenshots/03-gps-check.jpg" alt="Optional GPS nearby bonus check modal" width="240" /> |
+
+| Live Session & Nearby Bonus | Rewards & Daily Cap |
+| :---: | :---: |
+| <img src="./public/screenshots/04-session-live.jpg" alt="Live duo session with timer and check-ins" width="240" /> | <img src="./public/screenshots/05-rewards.jpg" alt="Shared wallet and extra tasks" width="240" /> |
+
+> **Submission links:**
+> - **Live App:** https://fitness-navy-gamma-34.vercel.app (no login, no install required)
+> - **Google Drive (demo video, one-page note, AI notes, ZIP):** https://drive.google.com/drive/folders/1FNfQCdMB6Rmd_egduQ_mvoHZ5amf2Q4b?usp=sharing
 
 ---
 
