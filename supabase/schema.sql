@@ -252,3 +252,18 @@ create policy "anon read coin_ledger" on coin_ledger for select using (true);
 drop policy if exists "anon read cheers" on cheers;
 create policy "anon read cheers" on cheers for select using (true);
 -- Intentionally NO anon policy on session_locations, daily_claims, restores, profiles
+
+-- Enable Supabase Realtime broadcasts for duo state tables
+do $$
+declare
+  t text;
+begin
+  foreach t in array array['duos', 'duo_members', 'sessions', 'session_checkins', 'coin_ledger', 'cheers']
+  loop
+    begin
+      execute format('alter publication supabase_realtime add table public.%I', t);
+    exception when duplicate_object then
+      null;
+    end;
+  end loop;
+end $$;

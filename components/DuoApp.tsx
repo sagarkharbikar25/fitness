@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { MapPin } from "lucide-react";
 import { DEMO_PROFILES, POLL_INTERVAL_MS, TASK_COINS } from "@/lib/constants";
 import { getSupabaseBrowser } from "@/lib/supabase/browser";
@@ -28,7 +28,7 @@ export function DuoApp() {
   const [showGpsExplainer, setShowGpsExplainer] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [realtimeOk, setRealtimeOk] = useState(false);
+  const reqSeqRef = useRef(0);
 
   useEffect(() => {
     const saved = window.localStorage.getItem(STORAGE_KEY);
@@ -38,15 +38,18 @@ export function DuoApp() {
   }, []);
 
   const fetchState = useCallback(async (pid: string) => {
+    const seq = ++reqSeqRef.current;
     try {
       const res = await fetch(`/api/state?profileId=${encodeURIComponent(pid)}`, {
         cache: "no-store",
       });
       if (!res.ok) return;
       const data = (await res.json()) as AppStateResponse;
+      // Ignore stale responses that resolved after a newer request
+      if (seq !== reqSeqRef.current) return;
       setState(data);
     } catch {
-      // Quiet fallback; next poll retries
+      // Quiet fallback; next sync retries
     }
   }, []);
 
@@ -72,17 +75,14 @@ export function DuoApp() {
       .catch(() => {});
   }, [state?.duoReady, state?.loginClaimed, profileId]);
 
-  // Supabase Realtime when configured, with 5s polling fallback
+  // Supabase Realtime for instant cross-tab updates
   useEffect(() => {
     const duoId = state?.duo?.id;
     const sb = getSupabaseBrowser();
-    if (!sb || !duoId) {
-      setRealtimeOk(false);
-      return;
-    }
+    if (!sb || !duoId) return;
 
     const channel = sb
-      .channel(`duo-${duoId}`)
+      .channel(`duo-${duoId}-${profileId}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "duos", filter: `id=eq.${duoId}` },
@@ -108,20 +108,31 @@ export function DuoApp() {
         { event: "*", schema: "public", table: "cheers", filter: `duo_id=eq.${duoId}` },
         () => fetchState(profileId)
       )
-      .subscribe((status) => {
-        setRealtimeOk(status === "SUBSCRIBED");
-      });
+      .subscribe();
 
     return () => {
       sb.removeChannel(channel);
     };
   }, [state?.duo?.id, profileId, fetchState]);
 
+  // Always keep a lightweight background sync alive (Supabase returns SUBSCRIBED even if
+  // tables aren't in supabase_realtime publication). Fast 2s sync during waiting/active sessions.
+  const hasOpenSession =
+    state?.currentSession?.status === "waiting" || state?.currentSession?.status === "active";
   useEffect(() => {
-    if (realtimeOk) return;
-    const id = setInterval(() => fetchState(profileId), POLL_INTERVAL_MS);
-    return () => clearInterval(id);
-  }, [realtimeOk, profileId, fetchState]);
+    const intervalMs = hasOpenSession ? 2000 : POLL_INTERVAL_MS;
+    const id = setInterval(() => {
+      if (!document.hidden) fetchState(profileId);
+    }, intervalMs);
+    const onFocus = () => fetchState(profileId);
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
+    };
+  }, [hasOpenSession, profileId, fetchState]);
 
   useEffect(() => {
     if (!notice) return;
