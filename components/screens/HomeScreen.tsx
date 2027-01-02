@@ -66,7 +66,7 @@ export function HomeScreen({
           <div className="space-y-0.5">
             <p className="text-xs font-medium text-text2">Team level</p>
             <div className="flex items-baseline gap-2">
-              <p className="text-[48px] font-extrabold leading-none tracking-tight text-text tabular-nums">
+              <p className="text-[42px] min-[380px]:text-[48px] font-extrabold leading-none tracking-tight text-text tabular-nums">
                 {level.level}
               </p>
               <span className="text-xs font-medium text-text2 tabular-nums">

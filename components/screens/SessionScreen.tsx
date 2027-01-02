@@ -111,10 +111,16 @@ export function SessionScreen({
       </div>
 
       {/* Timer hero card with threshold progress bar */}
-      <div className="duo-card p-6 text-center space-y-4">
-        <p className="text-[58px] font-extrabold leading-none tracking-tight text-text tabular-nums">
+      <div className="duo-card p-5 min-[380px]:p-6 text-center space-y-4">
+        <p className="text-[48px] min-[380px]:text-[58px] font-extrabold leading-none tracking-tight text-text tabular-nums">
           {formatTimer(elapsed)}
         </p>
+
+        {!session && (
+          <p className="text-xs text-text2 text-pretty max-w-[260px] mx-auto">
+            No sessions yet. Tap <strong className="text-text font-medium">Start session</strong> below and have your buddy join within 5 minutes.
+          </p>
+        )}
 
         <div className="space-y-1.5">
           <div className="h-2 w-full overflow-hidden rounded-full bg-white/[0.08]">

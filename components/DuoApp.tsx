@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { MapPin } from "lucide-react";
-import { DEMO_PROFILES, POLL_INTERVAL_MS } from "@/lib/constants";
+import { DEMO_PROFILES, POLL_INTERVAL_MS, TASK_COINS } from "@/lib/constants";
 import { getSupabaseBrowser } from "@/lib/supabase/browser";
 import type { AppStateResponse } from "@/lib/types";
+import { AppSkeleton } from "./AppSkeleton";
 import { BottomBar, type TabKey } from "./BottomBar";
 import { DuoBadge } from "./DuoBadge";
 import { Logo } from "./Logo";
@@ -119,11 +120,19 @@ export function DuoApp() {
 
   useEffect(() => {
     if (!notice) return;
-    const id = setTimeout(() => setNotice(null), 3500);
+    const id = setTimeout(() => setNotice(null), 3200);
     return () => clearTimeout(id);
   }, [notice]);
 
-  async function postAction(path: string, payload: Record<string, unknown>) {
+  async function postAction(
+    path: string,
+    payload: Record<string, unknown>,
+    optimisticUpdate?: (prev: AppStateResponse) => AppStateResponse
+  ) {
+    const snapshot = state;
+    if (optimisticUpdate && snapshot) {
+      setState(optimisticUpdate(snapshot));
+    }
     setBusy(true);
     try {
       const res = await fetch(path, {
@@ -133,6 +142,7 @@ export function DuoApp() {
       });
       const data = await res.json();
       if (!res.ok) {
+        if (optimisticUpdate && snapshot) setState(snapshot);
         setNotice(data.error || "Something went wrong. Try again.");
         return null;
       }
@@ -140,6 +150,7 @@ export function DuoApp() {
       if (data.notice) setNotice(data.notice);
       return data as AppStateResponse;
     } catch {
+      if (optimisticUpdate && snapshot) setState(snapshot);
       setNotice("Could not reach server. Try again.");
       return null;
     } finally {
@@ -151,6 +162,12 @@ export function DuoApp() {
     setProfileId(nextId);
     window.localStorage.setItem(STORAGE_KEY, nextId);
     setShowSession(false);
+    // Optimistically update active profile label immediately with zero blank flash
+    setState((prev) => {
+      if (!prev) return prev;
+      const found = prev.profiles.find((p) => p.id === nextId);
+      return found ? { ...prev, profile: found } : prev;
+    });
   }
 
   function handleCreateDuo() {
@@ -160,6 +177,27 @@ export function DuoApp() {
 
   function handleJoinDuo(code: string) {
     postAction("/api/duo/join", { profileId, code });
+  }
+
+  function handleClaimTask(taskId: string) {
+    postAction("/api/rewards/task", { profileId, taskId }, (prev) => {
+      if (!prev.duo || prev.claimedTasks.includes(taskId)) return prev;
+      const grant = Math.min(TASK_COINS, Math.max(0, prev.dailyCoinCap - prev.coinsEarnedToday));
+      return {
+        ...prev,
+        duo: { ...prev.duo, coins: prev.duo.coins + grant },
+        coinsEarnedToday: prev.coinsEarnedToday + grant,
+        claimedTasks: [...prev.claimedTasks, taskId],
+        tasksRemainingToday: Math.max(0, prev.tasksRemainingToday - 1),
+      };
+    });
+  }
+
+  function handleSendCheer(message: string) {
+    postAction("/api/cheer", { profileId, message }, (prev) => ({
+      ...prev,
+      cheerSentToday: true,
+    }));
   }
 
   async function executeSessionTapWithGps() {
@@ -214,23 +252,37 @@ export function DuoApp() {
     />
   ) : null;
 
-  return (
-    <PhoneFrame bottomBar={bottomBar}>
-      {!state ? (
-        <div className="space-y-4 pt-6 animate-pulse">
-          <div className="h-8 w-36 rounded-lg bg-white/[0.06]" />
-          <div className="h-44 w-full rounded-[18px] bg-white/[0.05]" />
-          <div className="grid grid-cols-2 gap-3">
-            <div className="h-28 rounded-[18px] bg-white/[0.05]" />
-            <div className="h-28 rounded-[18px] bg-white/[0.05]" />
-          </div>
-          <div className="h-14 w-full rounded-[14px] bg-white/[0.06]" />
+  // Floating toast overlay — absolute positioned so appearing/disappearing causes ZERO layout shift
+  const toastOverlay = (
+    <div
+      aria-live="polite"
+      className="pointer-events-none absolute inset-x-4 z-20 flex justify-center transition-[transform,opacity] duration-200 ease-out"
+      style={{
+        bottom: "calc(92px + env(safe-area-inset-bottom))",
+        opacity: notice ? 1 : 0,
+        transform: notice ? "translateY(0)" : "translateY(8px)",
+      }}
+    >
+      {notice && (
+        <div
+          role="status"
+          className="max-w-full rounded-full border border-accent/30 bg-[#0E1410]/95 px-4 py-2 text-xs font-medium text-text shadow-lg backdrop-blur-md"
+        >
+          {notice}
         </div>
+      )}
+    </div>
+  );
+
+  return (
+    <PhoneFrame bottomBar={bottomBar} overlay={toastOverlay}>
+      {!state ? (
+        <AppSkeleton />
       ) : (
         <div className="space-y-4">
-          {/* Organized two-tier header: brand logo + profile switch on row 1, duo badge strip on row 2 */}
+          {/* Two-tier header with reserved duo strip height to prevent layout shift */}
           <header className="space-y-2.5 pb-1 border-b border-white/[0.06]">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center justify-between gap-2 min-w-0">
               <Logo size={28} />
               <ProfileSwitch
                 profiles={state.profiles}
@@ -239,31 +291,30 @@ export function DuoApp() {
                 disabled={busy}
               />
             </div>
-            {state.duo && (
-              <div className="flex items-center justify-between pb-1.5">
-                <DuoBadge members={state.members.length ? state.members : [state.profile]} compact />
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-text2">
-                  <span
-                    className={`size-1.5 rounded-full ${
-                      state.duoReady ? "bg-accent" : "bg-text2/50"
-                    }`}
-                    aria-hidden="true"
+            <div className="flex items-center justify-between min-h-[28px] pb-1">
+              {state.duo ? (
+                <>
+                  <DuoBadge
+                    members={state.members.length ? state.members : [state.profile]}
+                    compact
                   />
-                  {state.duoReady ? "Duo active" : `Code: ${state.duo.invite_code}`}
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-text2 shrink-0">
+                    <span
+                      className={`size-1.5 rounded-full ${
+                        state.duoReady ? "bg-accent" : "bg-text2/50"
+                      }`}
+                      aria-hidden="true"
+                    />
+                    {state.duoReady ? "Duo active" : `Code: ${state.duo.invite_code}`}
+                  </span>
+                </>
+              ) : (
+                <span className="text-[11px] font-medium text-text2">
+                  Demo mode · no login required
                 </span>
-              </div>
-            )}
-          </header>
-
-          {/* Subtle notice toast */}
-          {notice && (
-            <div
-              role="status"
-              className="rounded-[12px] border border-accent/25 bg-accent/10 px-3.5 py-2.5 text-xs font-medium text-text"
-            >
-              {notice}
+              )}
             </div>
-          )}
+          </header>
 
           {/* Active screen */}
           {tab === "judge" ? (
@@ -286,20 +337,21 @@ export function DuoApp() {
               busy={busy}
               onStartOrJoin={() => setShowGpsExplainer(true)}
               onEndSession={() => postAction("/api/session/end", { profileId })}
-              onSendCheer={(msg) => postAction("/api/cheer", { profileId, message: msg })}
+              onSendCheer={handleSendCheer}
               onBack={() => setShowSession(false)}
             />
           ) : tab === "rewards" ? (
             <RewardsScreen
               state={state}
               busy={busy}
-              onClaimTask={(taskId) => postAction("/api/rewards/task", { profileId, taskId })}
+              onClaimTask={handleClaimTask}
             />
           ) : tab === "streak" ? (
             <StreakScreen
               state={state}
               busy={busy}
               onRestore={(cover) => postAction("/api/streak/restore", { profileId, cover })}
+              onStartSession={() => setShowGpsExplainer(true)}
             />
           ) : (
             <HomeScreen

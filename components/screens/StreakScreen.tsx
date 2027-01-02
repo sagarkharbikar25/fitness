@@ -17,10 +17,12 @@ export function StreakScreen({
   state,
   busy,
   onRestore,
+  onStartSession,
 }: {
   state: AppStateResponse;
   busy: boolean;
   onRestore: (cover: boolean) => void;
+  onStartSession: () => void;
 }) {
   const duo = state.duo!;
   const freeze = state.freeze!;
@@ -156,7 +158,25 @@ export function StreakScreen({
           )}
         </div>
       ) : (
-        <div className="duo-card p-5 space-y-2.5">
+        <div className="duo-card p-5 space-y-3.5">
+          {duo.streak === 0 && (
+            <div className="space-y-3 border-b border-white/[0.07] pb-4">
+              <div className="space-y-1">
+                <p className="text-sm font-bold text-text">Start your first streak</p>
+                <p className="text-xs text-text2 text-pretty">
+                  Both members tap Start & Join together to light up day 1 immediately.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={onStartSession}
+                className="duo-btn-primary py-3 text-sm"
+              >
+                Start session
+              </button>
+            </div>
+          )}
           <p className="text-sm font-bold text-text">How streak freeze works</p>
           <div className="space-y-2 text-xs text-text2">
             <div className="flex items-start justify-between gap-3">

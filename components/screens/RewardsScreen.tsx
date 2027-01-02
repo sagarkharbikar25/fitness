@@ -127,10 +127,14 @@ export function RewardsScreen({
         )}
       </div>
 
-      {/* Recent ledger */}
-      {state.recentLedger.length > 0 && (
-        <div className="duo-card p-4 space-y-2.5">
-          <h2 className="text-sm font-bold text-text">Recent activity</h2>
+      {/* Recent ledger (with clear empty state guidance) */}
+      <div className="duo-card p-4 space-y-2.5">
+        <h2 className="text-sm font-bold text-text">Recent activity</h2>
+        {state.recentLedger.length === 0 ? (
+          <p className="text-xs text-text2 text-pretty py-1">
+            No wallet activity yet. Claim an extra task above or finish a 10-minute session to start earning coins together.
+          </p>
+        ) : (
           <div className="divide-y divide-white/[0.06]">
             {state.recentLedger.slice(0, 6).map((entry) => {
               const memberName =
@@ -154,8 +158,8 @@ export function RewardsScreen({
               );
             })}
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }
